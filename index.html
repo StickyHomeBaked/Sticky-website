@@ -1111,6 +1111,7 @@
           <textarea id="message" name="message" maxlength="500" placeholder="Allergies, wording for your cake topper, balloon or card, anything we should know about this order..."></textarea>
         </div>
         <div id="orderTotals" class="order-totals"></div>
+        <p class="form-note" style="margin:0 0 14px;"><strong>Paying with a Sticky gift card?</strong> Please don't use this checkout. <a href="#enquiry">Send us an enquiry</a> or call <a href="tel:0403207894">0403 207 894</a> with what you'd like and your gift card number, and we'll take care of your order.</p>
         <div class="checkout-note">
           Once you check out, you'll be taken to a secure Square payment page to pay by card. A receipt is emailed to you automatically.
           <span style="display:block; margin-top:10px; font-size:0.82rem; color:var(--ink-soft);">Allergens: our cakes are made in a home kitchen where gluten, dairy, nuts and other allergens are used. Gluten Free and Dairy Free options are made with care, but we can't guarantee any cake is completely free of allergens. Please tell us about any allergies in your order notes.</span>
@@ -1233,6 +1234,15 @@
     return d.toISOString().slice(0, 10);
   }
   document.getElementById('dateNeeded').min = earliestOrderDate();
+  // ---------- Closed dates (edit the list in lib/closed-dates.js) ----------
+  let closedDates = [];
+  fetch('/api/closed-dates').then((r) => r.json()).then((d) => { closedDates = d.closed || []; }).catch(() => {});
+  document.getElementById('dateNeeded').addEventListener('change', function () {
+    if (closedDates.includes(this.value)) {
+      alert('Sorry, we are closed for orders on that date. Please choose a different date.');
+      this.value = '';
+    }
+  });
   // open the calendar when the date field is clicked anywhere (it then appears under the field)
   document.getElementById('dateNeeded').addEventListener('click', function () {
     try { if (this.showPicker) this.showPicker(); } catch (e) {}
@@ -1642,6 +1652,11 @@
     const deliveryAddress = document.getElementById('deliveryAddress').value.trim();
     const preferredTime = document.getElementById('preferredTime').value.trim();
 
+    if (closedDates.includes(dateNeeded)) {
+      alert('Sorry, we are closed for orders on that date. Please choose a different date.');
+      document.getElementById('dateNeeded').value = '';
+      return;
+    }
     if (!dateNeeded) {
       alert('Please choose the date you need your order.');
       document.getElementById('dateNeeded').focus();
