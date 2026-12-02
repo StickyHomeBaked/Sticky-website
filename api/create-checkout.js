@@ -30,15 +30,24 @@ export default async function handler(req, res) {
       return res.status(400).json({ error: 'Please enter a phone number so we can reach you about your order.' });
     }
 
+    // An order made up only of gift certificates has nothing to pick up or deliver,
+    // so it needs no date. Anything else with a cake in it follows the normal rules.
+    const hasVoucher = items.some((i) => CATALOG.find((c) => c.name === i.name)?.voucher === true);
+    const voucherOnly = items.every((i) => CATALOG.find((c) => c.name === i.name)?.voucher === true);
+
+    if (hasVoucher && (!String(fulfilment?.recipientName || '').trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(fulfilment?.recipientEmail || '').trim()))) {
+      return res.status(400).json({ error: "Please enter the recipient's name and a valid email so we can send them the certificate." });
+    }
+
     // A date is required, so we know when the order is needed.
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(String(fulfilment?.dateNeeded || ''))) {
+    if (!voucherOnly && (!/^\d{4}-\d{2}-\d{2}$/.test(String(fulfilment?.dateNeeded || '')))) {
       return res.status(400).json({ error: 'Please choose the date you need your order.' });
     }
 
     // Next-day cutoff: before 3pm Sydney time tomorrow is the earliest date,
     // from 3pm it's the day after. Checked here too, because the date picker
     // in the browser can be bypassed.
-    {
+    if (!voucherOnly) {
       const parts = new Intl.DateTimeFormat('en-AU', {
         timeZone: 'Australia/Sydney', year: 'numeric', month: '2-digit', day: '2-digit',
         hour: '2-digit', hourCycle: 'h23',
@@ -48,6 +57,13 @@ export default async function handler(req, res) {
       const earliest = new Date(Date.UTC(get('year'), get('month') - 1, get('day') + daysAhead))
         .toISOString()
         .slice(0, 10);
+      let closed = false;
+      try { closed = (await import('../lib/closed-dates.js')).isClosedDate(fulfilment.dateNeeded); } catch (e) { console.error('Closed-dates check skipped:', e); }
+      if (closed) {
+        return res.status(400).json({
+          error: 'Sorry, we are closed for orders on that date. Please choose a different date.',
+        });
+      }
       if (fulfilment.dateNeeded < earliest) {
         return res.status(400).json({
           error: `Sorry, the earliest date we can do for an order placed right now is ${earliest}. Please choose a later date.`,
@@ -135,7 +151,7 @@ export default async function handler(req, res) {
     // Worked out here from the address (never taken from the browser).
     let deliveryFeeCents = 0;
     let deliveryDistanceKm = null;
-    if (fulfilment?.type === 'Delivery') {
+    if (!voucherOnly && fulfilment?.type === 'Delivery') {
       try {
         const quote = await quoteDelivery(fulfilment.address);
         deliveryFeeCents = quote.feeCents;
@@ -174,16 +190,27 @@ export default async function handler(req, res) {
     if (customer?.name) metadata.customer_name = String(customer.name).slice(0, 250);
     if (customer?.email) metadata.customer_email = String(customer.email).slice(0, 250);
     if (customer?.phone) metadata.customer_phone = String(customer.phone).slice(0, 250);
-    if (fulfilment?.type) metadata.fulfilment_type = String(fulfilment.type).slice(0, 250);
-    if (fulfilment?.type === 'Delivery' && fulfilment?.address) {
+    if (voucherOnly) metadata.fulfilment_type = 'Gift certificate only (nothing to pick up or deliver)';
+    else if (fulfilment?.type) metadata.fulfilment_type = String(fulfilment.type).slice(0, 250);
+    if (!voucherOnly && fulfilment?.type === 'Delivery' && fulfilment?.address) {
       metadata.delivery_address = String(fulfilment.address).slice(0, 250);
     }
-    if (fulfilment?.dateNeeded) metadata.date_needed = String(fulfilment.dateNeeded).slice(0, 250);
-    if (fulfilment?.preferredTime) metadata.preferred_time = String(fulfilment.preferredTime).slice(0, 250);
+    // Square allows only 10 metadata entries, and a cake order can use all 10. So a certificate
+    // bought alongside cakes has its recipient put at the start of the notes; a certificate-only
+    // order has room for its own two entries.
+    const recipientName = String(fulfilment?.recipientName || '').trim().slice(0, 100);
+    const recipientEmail = String(fulfilment?.recipientEmail || '').trim().slice(0, 150);
+    if (voucherOnly) {
+      metadata.recipient_name = recipientName;
+      metadata.recipient_email = recipientEmail;
+    }
+    if (!voucherOnly && fulfilment?.dateNeeded) metadata.date_needed = String(fulfilment.dateNeeded).slice(0, 250);
+    if (!voucherOnly && fulfilment?.preferredTime) metadata.preferred_time = String(fulfilment.preferredTime).slice(0, 250);
     // Order notes can be up to 500 characters: the first 250 go in one entry and any
     // more in a second, and the order email joins them back together.
-    if (customer?.notes) {
-      const notes = String(customer.notes).trim().slice(0, 500);
+    const certNote = hasVoucher && !voucherOnly ? `Gift certificate to: ${recipientName} <${recipientEmail}>. ` : '';
+    if (customer?.notes || certNote) {
+      const notes = (certNote + String(customer?.notes || '')).trim().slice(0, 500);
       if (notes) {
         metadata.customer_notes = notes.slice(0, 250);
         if (notes.length > 250) metadata.customer_notes_2 = notes.slice(250);
