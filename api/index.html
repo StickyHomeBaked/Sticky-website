@@ -809,6 +809,15 @@
             <div class="price-row"><div class="price">A$15</div><button type="button" class="add-cart-btn" data-name="Gift Box" data-price="15">Add to Cart</button></div>
           </div>
         </div>
+        <div id="giftcertificates">
+          <h3 class="menu-group-title">Gift Cards</h3>
+          <p class="menu-group-note">Digital gift cards, emailed to the recipient by Square</p>
+          <div class="menu-item">
+            <div class="menu-thumb"><img src="photos/gift-card.jpg" alt="Sticky Home Baked Goodness gift card" loading="lazy" decoding="async"></div>
+            <div><h3>Sticky Gift Card</h3><p>Give the gift of something sweet. Choose an amount and send it by email, and the recipient redeems it with us when they order. You'll pay on Square's secure gift card page.</p></div>
+            <div class="price-row"><div class="price">Choose your amount</div><a class="btn btn-solid" href="https://app.squareup.com/gift/MLWCYF0XBMT29/order" target="_blank" rel="noopener">Buy a gift card</a></div>
+          </div>
+        </div>
       </div>
         <p class="tab-note">Planning something bigger? Custom cakes for events are always welcome — <a href="#enquiry">send us an enquiry</a>.</p>
         <div class="tabnav">
@@ -1102,6 +1111,7 @@
           <textarea id="message" name="message" maxlength="500" placeholder="Allergies, wording for your cake topper, balloon or card, anything we should know about this order..."></textarea>
         </div>
         <div id="orderTotals" class="order-totals"></div>
+        <p class="form-note" style="margin:0 0 14px;"><strong>Paying with a Sticky gift card?</strong> Please don't use this checkout. <a href="#enquiry">Send us an enquiry</a> or call <a href="tel:0403207894">0403 207 894</a> with what you'd like and your gift card number, and we'll take care of your order.</p>
         <div class="checkout-note">
           Once you check out, you'll be taken to a secure Square payment page to pay by card. A receipt is emailed to you automatically.
           <span style="display:block; margin-top:10px; font-size:0.82rem; color:var(--ink-soft);">Allergens: our cakes are made in a home kitchen where gluten, dairy, nuts and other allergens are used. Gluten Free and Dairy Free options are made with care, but we can't guarantee any cake is completely free of allergens. Please tell us about any allergies in your order notes.</span>
@@ -1136,6 +1146,7 @@
         <a href="#cakes">The Cake Collection</a>
         <a href="#desserts">Dinner Party Desserts</a>
         <a href="#extras">Finishing Touches</a>
+        <a href="#giftcertificates">Gift Cards</a>
         <a href="#gallery">Gallery</a>
         <a href="#enquiry">Enquiries</a>
         <a href="#about">Our Story</a>
@@ -1223,6 +1234,15 @@
     return d.toISOString().slice(0, 10);
   }
   document.getElementById('dateNeeded').min = earliestOrderDate();
+  // ---------- Closed dates (edit the list in lib/closed-dates.js) ----------
+  let closedDates = [];
+  fetch('/api/closed-dates').then((r) => r.json()).then((d) => { closedDates = d.closed || []; }).catch(() => {});
+  document.getElementById('dateNeeded').addEventListener('change', function () {
+    if (closedDates.includes(this.value)) {
+      alert('Sorry, we are closed for orders on that date. Please choose a different date.');
+      this.value = '';
+    }
+  });
   // open the calendar when the date field is clicked anywhere (it then appears under the field)
   document.getElementById('dateNeeded').addEventListener('click', function () {
     try { if (this.showPicker) this.showPicker(); } catch (e) {}
@@ -1314,7 +1334,7 @@
 
   // ---------- Reliable in-page anchor scrolling ----------
   // Links like "See the menu" and "Order a cake" open the right tab.
-  const TAB_LINKS = { menu: 'sticky', cakes: 'more', desserts: 'desserts', extras: 'extras', gallery: 'gallery', enquiry: 'enquiry', enquiries: 'enquiry', about: 'about', story: 'about', review: 'review', faq: 'enquiry' };
+  const TAB_LINKS = { menu: 'sticky', cakes: 'more', giftcertificates: 'more', desserts: 'desserts', extras: 'extras', gallery: 'gallery', enquiry: 'enquiry', enquiries: 'enquiry', about: 'about', story: 'about', review: 'review', faq: 'enquiry' };
   document.querySelectorAll('a[href^="#"]').forEach(a => {
     a.addEventListener('click', function(e){
       const id = this.getAttribute('href').slice(1);
@@ -1632,6 +1652,11 @@
     const deliveryAddress = document.getElementById('deliveryAddress').value.trim();
     const preferredTime = document.getElementById('preferredTime').value.trim();
 
+    if (closedDates.includes(dateNeeded)) {
+      alert('Sorry, we are closed for orders on that date. Please choose a different date.');
+      document.getElementById('dateNeeded').value = '';
+      return;
+    }
     if (!dateNeeded) {
       alert('Please choose the date you need your order.');
       document.getElementById('dateNeeded').focus();
