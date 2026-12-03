@@ -358,12 +358,12 @@
   .shop{ padding:48px var(--pad) 80px; scroll-margin-top:var(--hdr-h); }
   :root{ --teal-deep:#0A8F98; --band:#F4EBD7; }
   .tabbar{ display:flex; align-items:center; justify-content:flex-end; flex:0 1 auto; }
-  .tab{ position:relative; display:flex; align-items:center; justify-content:center; padding:31px clamp(9px, 0.9vw, 14px); background:none; border:0; border-radius:0; cursor:pointer; font-family:'Lora','Cormorant Garamond',Georgia,serif; font-size:0.94rem; font-weight:700; letter-spacing:0; text-transform:none; color:#150A04; white-space:nowrap; transition:color .15s; }
+  .tab{ position:relative; display:flex; align-items:center; justify-content:center; padding:31px clamp(9px, 0.9vw, 14px); background:none; border:0; border-radius:0; cursor:pointer; font-family:'Lora','Cormorant Garamond',Georgia,serif; font-size:0.94rem; font-weight:700; letter-spacing:0; text-transform:none; color:#150A04; white-space:nowrap; transition:color .15s, background-color .15s; }
   .tab + .tab::before{ content:""; position:absolute; left:0; top:50%; width:1px; height:22px; margin-top:-11px; background:var(--line); }
   .tab-label{ position:relative; display:inline-flex; align-items:center; padding:3px 0; }
   .tab-label::after{ content:""; position:absolute; left:0; right:0; bottom:-9px; height:2px; background:transparent; transition:background .15s; }
-  .tab:hover{ color:#05656C; }
-  .tab:hover .tab-label::after{ background:var(--line); }
+  .tab:hover{ color:#05656C; background:rgba(0,174,183,.13); }
+  .tab:hover .tab-label::after{ background:var(--teal); height:3px; }
   .tab.is-active{ color:#05656C; }
   .tab.is-active .tab-label::after{ background:#00A2AB; height:4px; }
   .tab:focus-visible{ outline:2px solid var(--teal); outline-offset:-5px; }
